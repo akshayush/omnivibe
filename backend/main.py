@@ -11,6 +11,25 @@ from pydantic import BaseModel, EmailStr, Field
 from backend.profiling import ProfileError, profile_csv
 from backend.property_advisor import CustomerProfile, get_form_options, recommend_areas
 
+
+def _load_local_env() -> None:
+    """Load backend/.env for local dev without overriding real environment values."""
+    env_path = Path(__file__).resolve().parent / ".env"
+    if not env_path.exists():
+        return
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        text = line.strip()
+        if not text or text.startswith("#") or "=" not in text:
+            continue
+        key, value = text.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
+_load_local_env()
+
 app = FastAPI(title="Omnivibe API")
 ENQUIRY_RECIPIENT = "akshayush007@gmail.com"
 
@@ -141,6 +160,7 @@ class PropertyAdvisorRequest(BaseModel):
     current_bedrooms: int | None = Field(default=None, ge=0, le=10)
     notes: str | None = Field(default=None, max_length=500)
     limit: int = Field(default=5, ge=1, le=8)
+    use_llm: bool = True
 
 
 @app.get("/api/demo/property-advisor/options")
@@ -188,7 +208,7 @@ def property_advisor_recommend(request: PropertyAdvisorRequest) -> dict[str, obj
         notes=request.notes,
     )
     try:
-        return recommend_areas(profile, limit=request.limit)
+        return recommend_areas(profile, limit=request.limit, use_llm=request.use_llm)
     except FileNotFoundError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
 

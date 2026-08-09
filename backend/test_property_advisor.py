@@ -20,7 +20,8 @@ class PropertyAdvisorEngineTests(unittest.TestCase):
                 priorities=["schools", "green_space", "low_crime"],
                 garden_required=True,
                 preferred_regions=["South East", "East of England"],
-            )
+            ),
+            use_llm=False,
         )
         investor = recommend_areas(
             CustomerProfile(
@@ -30,7 +31,8 @@ class PropertyAdvisorEngineTests(unittest.TestCase):
                 budget_max=300_000,
                 priorities=["growth", "affordability"],
                 property_types=["Flat", "Terraced"],
-            )
+            ),
+            use_llm=False,
         )
 
         self.assertIn("Priya Shah", family["summary"])
@@ -52,7 +54,8 @@ class PropertyAdvisorEngineTests(unittest.TestCase):
                 current_property_type="Terraced",
                 current_bedrooms=3,
                 timeline="asap",
-            )
+            ),
+            use_llm=False,
         )
         self.assertIn("Helen Brooks", result["summary"])
         top = result["recommendations"][0]
@@ -82,6 +85,7 @@ class PropertyAdvisorApiTests(unittest.TestCase):
                 "bedrooms_min": 2,
                 "priorities": ["affordability", "transport"],
                 "preferred_cities": ["Manchester", "Leeds", "Birmingham"],
+                "use_llm": False,
             },
         )
         self.assertEqual(response.status_code, 200)

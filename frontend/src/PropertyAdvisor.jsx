@@ -249,6 +249,7 @@ export default function PropertyAdvisor() {
       current_bedrooms: numberOrNull(source.current_bedrooms),
       notes: source.notes || null,
       limit: 5,
+      use_llm: true,
     };
   }
 
@@ -540,6 +541,9 @@ export default function PropertyAdvisor() {
             <p className="pa-meta">
               Scored from {result.meta.dataset_properties.toLocaleString("en-GB")} sample valuations across{" "}
               {result.meta.dataset_areas} UK areas. Demo data — not a formal valuation.
+              {result.meta.llm_used
+                ? ` Narrative personalised via OpenRouter (${result.meta.llm_model || "LLM"}).`
+                : " Rule-based brief (LLM optional when OPENROUTER_API_KEY is set)."}
             </p>
           </div>
 

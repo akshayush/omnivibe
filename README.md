@@ -99,6 +99,15 @@ Property advisor API:
 - `GET /api/demo/property-advisor/options`
 - `POST /api/demo/property-advisor/recommend`
 
+Area ranking stays rule-based over the sample valuations. When `OPENROUTER_API_KEY` is set, the API also calls OpenRouter to write the agent-facing summary, tips, and per-area “why this customer” copy. Without the key, the demo still works with the rule-based brief.
+
+```bash
+OPENROUTER_API_KEY=sk-or-v1-...
+OPENROUTER_MODEL=openai/gpt-4o-mini
+```
+
+Set the same variables in Vercel (Production / Preview / Development). Never commit the key.
+
 ## Local dev (separate processes)
 
 Backend (from repo root so `backend.*` imports resolve):
