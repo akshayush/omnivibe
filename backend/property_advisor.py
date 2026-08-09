@@ -671,7 +671,7 @@ def _example_homes(area: AreaStats, profile: CustomerProfile, limit: int = 3) ->
     ]
 
 
-def recommend_areas(profile: CustomerProfile, limit: int = 5) -> dict[str, Any]:
+def recommend_areas(profile: CustomerProfile, limit: int = 5, use_llm: bool = True) -> dict[str, Any]:
     areas = list(load_area_stats())
     ranked: list[dict[str, Any]] = []
 
@@ -759,7 +759,7 @@ def recommend_areas(profile: CustomerProfile, limit: int = 5) -> dict[str, Any]:
     low, high = _budget_window(profile)
     bed_low, bed_high = _bedroom_window(profile)
 
-    return {
+    result: dict[str, Any] = {
         "customer": {
             "name": profile.customer_name.strip() or "Customer",
             "intent": profile.intent,
@@ -780,8 +780,58 @@ def recommend_areas(profile: CustomerProfile, limit: int = 5) -> dict[str, Any]:
             "dataset_properties": len(load_properties()),
             "dataset_areas": len(load_area_stats()),
             "engine": "rule-based personalisation over UK property valuation sample",
+            "llm_used": False,
+            "llm_model": None,
         },
     }
+
+    if use_llm:
+        result = apply_llm_enrichment(result)
+    return result
+
+
+def apply_llm_enrichment(result: dict[str, Any]) -> dict[str, Any]:
+    """Overlay OpenRouter copy onto scored recommendations when configured."""
+    from backend.llm import enrich_property_brief, llm_configured
+
+    if not llm_configured():
+        return result
+
+    enrichment = enrich_property_brief(result)
+    if not enrichment:
+        result["meta"]["llm_used"] = False
+        result["meta"]["llm_error"] = "OpenRouter enrichment unavailable; showing rule-based brief."
+        return result
+
+    if enrichment.get("summary"):
+        result["summary"] = enrichment["summary"]
+    if enrichment.get("advisor_tips"):
+        result["advisor_tips"] = enrichment["advisor_tips"]
+
+    narratives = {
+        str(item.get("town_city")): item
+        for item in enrichment.get("area_narratives") or []
+        if isinstance(item, dict) and item.get("town_city")
+    }
+    for area in result["recommendations"]:
+        narrative = narratives.get(area["town_city"])
+        if not narrative:
+            continue
+        headline = str(narrative.get("headline") or "").strip()
+        reasons = narrative.get("why_this_customer")
+        if headline:
+            area["headline"] = headline
+        if isinstance(reasons, list):
+            cleaned = [str(reason).strip() for reason in reasons if str(reason).strip()]
+            if cleaned:
+                area["why_this_customer"] = cleaned[:5]
+
+    result["meta"]["llm_used"] = True
+    result["meta"]["llm_model"] = enrichment.get("model")
+    result["meta"]["engine"] = (
+        "rule-based area scoring + OpenRouter narrative personalisation"
+    )
+    return result
 
 
 def _area_headline(area: AreaStats, profile: CustomerProfile, action: str, score: float) -> str:
