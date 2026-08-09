@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, EmailStr, Field
 
 from backend.profiling import ProfileError, profile_csv
+from backend.property_advisor import CustomerProfile, get_form_options, recommend_areas
 
 app = FastAPI(title="Omnivibe API")
 ENQUIRY_RECIPIENT = "akshayush007@gmail.com"
@@ -113,6 +114,83 @@ async def profile_dataset(request: Request) -> dict[str, object]:
         return profile_csv(raw, filename=filename)
     except ProfileError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+class PropertyAdvisorRequest(BaseModel):
+    customer_name: str = Field(default="Customer", min_length=1, max_length=80)
+    intent: str = Field(default="buy", pattern=r"^(buy|sell|both)$")
+    life_stage: str = Field(default="relocating", max_length=40)
+    budget_min: int | None = Field(default=None, ge=0, le=10_000_000)
+    budget_max: int | None = Field(default=None, ge=0, le=10_000_000)
+    bedrooms_min: int | None = Field(default=None, ge=0, le=10)
+    bedrooms_max: int | None = Field(default=None, ge=0, le=10)
+    property_types: list[str] = Field(default_factory=list, max_length=8)
+    preferred_regions: list[str] = Field(default_factory=list, max_length=12)
+    preferred_cities: list[str] = Field(default_factory=list, max_length=12)
+    priorities: list[str] = Field(default_factory=list, max_length=8)
+    max_station_walk_minutes: int | None = Field(default=None, ge=1, le=180)
+    max_london_commute_minutes: int | None = Field(default=None, ge=1, le=300)
+    garden_required: bool = False
+    parking_required: bool = False
+    household_size: int | None = Field(default=None, ge=1, le=12)
+    annual_income: int | None = Field(default=None, ge=0, le=2_000_000)
+    risk_tolerance: str = Field(default="medium", pattern=r"^(low|medium|high)$")
+    timeline: str = Field(default="exploring", pattern=r"^(asap|3_months|6_months|12_months|exploring)$")
+    current_town: str | None = Field(default=None, max_length=80)
+    current_property_type: str | None = Field(default=None, max_length=40)
+    current_bedrooms: int | None = Field(default=None, ge=0, le=10)
+    notes: str | None = Field(default=None, max_length=500)
+    limit: int = Field(default=5, ge=1, le=8)
+
+
+@app.get("/api/demo/property-advisor/options")
+def property_advisor_options() -> dict[str, object]:
+    """Return towns, regions, and bounds for the UK property advisor demo form."""
+    try:
+        return get_form_options()
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+
+
+@app.post("/api/demo/property-advisor/recommend")
+def property_advisor_recommend(request: PropertyAdvisorRequest) -> dict[str, object]:
+    """Personalised UK area suggestions for a customer brief, scored from the sample book."""
+    if request.budget_min is not None and request.budget_max is not None:
+        if request.budget_min > request.budget_max:
+            raise HTTPException(status_code=422, detail="budget_min cannot exceed budget_max.")
+    if request.bedrooms_min is not None and request.bedrooms_max is not None:
+        if request.bedrooms_min > request.bedrooms_max:
+            raise HTTPException(status_code=422, detail="bedrooms_min cannot exceed bedrooms_max.")
+
+    profile = CustomerProfile(
+        customer_name=request.customer_name,
+        intent=request.intent,  # type: ignore[arg-type]
+        life_stage=request.life_stage,
+        budget_min=request.budget_min,
+        budget_max=request.budget_max,
+        bedrooms_min=request.bedrooms_min,
+        bedrooms_max=request.bedrooms_max,
+        property_types=request.property_types,
+        preferred_regions=request.preferred_regions,
+        preferred_cities=request.preferred_cities,
+        priorities=request.priorities,
+        max_station_walk_minutes=request.max_station_walk_minutes,
+        max_london_commute_minutes=request.max_london_commute_minutes,
+        garden_required=request.garden_required,
+        parking_required=request.parking_required,
+        household_size=request.household_size,
+        annual_income=request.annual_income,
+        risk_tolerance=request.risk_tolerance,  # type: ignore[arg-type]
+        timeline=request.timeline,  # type: ignore[arg-type]
+        current_town=request.current_town,
+        current_property_type=request.current_property_type,
+        current_bedrooms=request.current_bedrooms,
+        notes=request.notes,
+    )
+    try:
+        return recommend_areas(profile, limit=request.limit)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
 
 
 frontend_dist = Path(__file__).resolve().parent.parent / "frontend" / "dist"

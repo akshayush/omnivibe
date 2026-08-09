@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import { blogPosts, displayDate } from "./blogPosts";
 import { JournalVisual, isJournalVisual, visualTypeFromLanguage } from "./JournalVisuals";
 import DataProfiler from "./DataProfiler";
+import PropertyAdvisor from "./PropertyAdvisor";
 import AgentTrace from "./AgentTrace";
 import HeroVisual from "./HeroVisual";
 import { useReveal } from "./useReveal";
@@ -36,8 +37,8 @@ const SERVICES = [
     body:
       "Lead propensity models, next-best-action engines, and hyper-personalised experiences wired into CRM, web, and lifecycle channels. Scored, explainable, and measured against revenue — not model vanity metrics.",
     terms: "Typical: 4–10 weeks · Fixed scope",
-    cta: "Talk about decisioning",
-    href: "#contact",
+    cta: "Try the UK property area advisor",
+    href: "#property-advisor",
   },
   {
     number: "04",
@@ -415,6 +416,18 @@ export default function App() {
               </p>
             </div>
             <DataProfiler />
+          </div>
+
+          <div className="demo-block" id="property-advisor">
+            <div className="demo-heading">
+              <h3>UK property area advisor</h3>
+              <p>
+                For estate agents: capture a customer brief (budget, life stage, schools,
+                commute, risk) and get a personalised buy/sell area shortlist scored from a
+                1,000-row UK valuation sample — not a one-size-fits-all league table.
+              </p>
+            </div>
+            <PropertyAdvisor />
           </div>
 
           <div className="demo-block">
