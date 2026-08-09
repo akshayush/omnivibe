@@ -86,16 +86,28 @@ Only files ending in `.post.md` are published. `POST_TEMPLATE.md` is a writing r
 
 There is no in-product “create journal” admin UI today — authoring is file-based in git (manual or via the daily Action).
 
+## Live demos
+
+The site includes clickable demos under **Demos**:
+
+- **Data quality auditor** — profile a CSV in memory
+- **UK property area advisor** — personalised buy/sell area suggestions for estate-agent customer briefs, scored from `backend/data/property_valuation_sample.csv` (1,000 UK sample valuations)
+- **Agent run trace** — replay of a tool-using agent with an approval gate
+
+Property advisor API:
+
+- `GET /api/demo/property-advisor/options`
+- `POST /api/demo/property-advisor/recommend`
+
 ## Local dev (separate processes)
 
-Backend:
+Backend (from repo root so `backend.*` imports resolve):
 
 ```bash
-cd backend
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
+pip install -r backend/requirements.txt
+uvicorn backend.main:app --reload --port 8000
 ```
 
 Frontend:
@@ -105,3 +117,5 @@ cd frontend
 npm install
 npm run dev
 ```
+
+Vite proxies `/api` to `http://127.0.0.1:8000` in local development.
