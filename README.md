@@ -54,7 +54,21 @@ For providers that require implicit TLS on port 465, also set `SMTP_USE_SSL=true
    ```
 
 3. Redeploy the latest `main` deployment after saving the variables.
-4. Submit the contact form, then check `akshayush007@gmail.com` for an email whose subject begins `OMNIVIBE ENQUIRY`.
+4. Open `/api/contact/status` — it should show `"configured": true` (no secrets are returned).
+5. Submit the contact form, then check `akshayush007@gmail.com` for an email whose subject begins `OMNIVIBE ENQUIRY`.
+
+### Troubleshooting HTTP 502 on `/api/contact`
+
+A **502** means SMTP variables are present, but Gmail rejected login or the connection failed. A **503** means a required SMTP variable is missing.
+
+Most common causes:
+
+1. `SMTP_PASSWORD` is the normal Gmail password — use a 16-character [App Password](https://myaccount.google.com/apppasswords) instead.
+2. App Password was pasted with spaces or quotes — the app strips spaces automatically, but re-save the value without quotes.
+3. `SMTP_USE_SSL` / port mismatch — preferred Gmail settings are `SMTP_PORT=465` + `SMTP_USE_SSL=true` (the app also retries `587` STARTTLS automatically).
+4. Env vars were changed but Production was not redeployed.
+
+Check readiness (safe): `GET https://omnivibe.co.in/api/contact/status`
 
 The password value is intentionally not stored in this repository or exposed by the application.
 
