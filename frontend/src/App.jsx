@@ -1,8 +1,57 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export default function App() {
   const [formStatus, setFormStatus] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [messages, setMessages] = useState([]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatBusy, setChatBusy] = useState(false);
+  const [assistantModel, setAssistantModel] = useState("");
+  const [assistantReady, setAssistantReady] = useState(null);
+  const threadRef = useRef(null);
+
+  useEffect(() => {
+    fetch("/api/chat/status")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (!data) return;
+        setAssistantModel(data.model || "");
+        setAssistantReady(Boolean(data.configured));
+      })
+      .catch(() => setAssistantReady(false));
+  }, []);
+
+  useEffect(() => {
+    if (threadRef.current) threadRef.current.scrollTop = threadRef.current.scrollHeight;
+  }, [messages, chatBusy]);
+
+  async function sendChat(event) {
+    event.preventDefault();
+    const question = chatInput.trim();
+    if (!question || chatBusy) return;
+
+    setMessages((prev) => [...prev, { role: "user", content: question }]);
+    setChatInput("");
+    setChatBusy(true);
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: question }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "The assistant is unavailable right now.");
+      setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
+    } catch (error) {
+      setMessages((prev) => [
+        ...prev,
+        { role: "error", content: error.message || "The assistant is unavailable right now." },
+      ]);
+    } finally {
+      setChatBusy(false);
+    }
+  }
 
   async function submitInquiry(event) {
     event.preventDefault();
@@ -46,6 +95,7 @@ export default function App() {
             <a href="#learn" onClick={() => setMenuOpen(false)}>Learning</a>
             <a href="#services" onClick={() => setMenuOpen(false)}>For teams</a>
             <a href="#program" onClick={() => setMenuOpen(false)}>Program</a>
+            <a href="#assistant" onClick={() => setMenuOpen(false)}>Assistant</a>
           </nav>
           <a className="button button-small" href="#contact">Start a conversation</a>
         </div>
@@ -144,6 +194,54 @@ export default function App() {
         </div>
         <div className="container channel-list">
           {["Open source", "Newsletter", "LinkedIn", "Video", "Short-form", "Workshops"].map((channel) => <span key={channel}>{channel}</span>)}
+        </div>
+      </section>
+
+      <section className="section assistant-section" id="assistant">
+        <div className="container assistant-grid">
+          <div>
+            <p className="eyebrow">Try it live</p>
+            <h2>Ask the ForgeWithAI assistant.</h2>
+            <p className="section-intro">
+              A working demo powered by an open model
+              {assistantModel ? <> (<code>{assistantModel}</code>)</> : null}. Ask a question
+              about building or learning AI systems.
+            </p>
+            {assistantReady === false && (
+              <p className="assistant-note">
+                The assistant isn’t configured yet. Set <code>OPENROUTER_API_KEY</code> in the
+                backend environment to enable live answers.
+              </p>
+            )}
+          </div>
+          <div className="assistant-panel">
+            <div className="assistant-thread" ref={threadRef} aria-live="polite">
+              {messages.length === 0 && (
+                <p className="assistant-empty">
+                  e.g. “How should I evaluate a retrieval-augmented generation system?”
+                </p>
+              )}
+              {messages.map((entry, index) => (
+                <p key={index} className={`assistant-bubble assistant-${entry.role}`}>
+                  {entry.content}
+                </p>
+              ))}
+              {chatBusy && <p className="assistant-bubble assistant-assistant is-loading">Thinking…</p>}
+            </div>
+            <form className="assistant-form" onSubmit={sendChat}>
+              <input
+                name="chat"
+                value={chatInput}
+                onChange={(event) => setChatInput(event.target.value)}
+                placeholder="Ask about AI engineering…"
+                aria-label="Ask the assistant a question"
+                autoComplete="off"
+              />
+              <button className="button" type="submit" disabled={chatBusy || !chatInput.trim()}>
+                {chatBusy ? "Thinking…" : "Ask"}
+              </button>
+            </form>
+          </div>
         </div>
       </section>
 
